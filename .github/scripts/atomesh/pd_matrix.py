@@ -379,6 +379,7 @@ def build_cell(
         "atomesh-cicd",
         "atomesh-cicd-mi350",
         "atomesh-cicd-mi355-crusoe",
+        "crusoe-mi355-sbatch",
     }
     requires_explicit_candidate_nodes = slurm_submit_runner == "atomesh-cicd-mi350"
 

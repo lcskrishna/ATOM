@@ -257,7 +257,9 @@ exports = {
     "SLURM_SUBMIT_RUNNER": slurm_submit_runner,
     "SLURM_ACCOUNT": "amd-aifw-dev" if is_crusoe_v2 else runner.get("slurm_account", "amd-atom"),
     "SLURM_PARTITION": "" if is_crusoe_v2 else runner.get("slurm_partition", "amd-spur"),
-    "SLURM_QOS": "amd-aifw-dev-qos" if is_crusoe_v2 else runner.get("slurm_qos", ""),
+    "SLURM_QOS": "amd-aifw-dev-qos" if is_crusoe_v2 else (
+        runner.get("slurm_qos") or os.environ.get("ATOMESH_SLURM_QOS", "")
+    ),
     "SLURM_CPUS_PER_TASK": runner.get("cpus_per_task", 114),
     "SLURM_GPUS_PER_NODE": runner.get("gpus_per_node", 8),
     "SLURM_TIME_LIMIT": runner.get("time_limit", "06:00:00"),
@@ -478,6 +480,9 @@ else
     slurm_node_selection_args "${NODE_LIST}" "${NUM_NODES}"
     SBATCH_CMD+=("${SLURM_NODE_SELECTION_ARGS[@]}")
   fi
+  if [[ -n "${ATOMESH_SLURM_EXCLUDE:-}" ]]; then
+    SBATCH_CMD+=(--exclude "${ATOMESH_SLURM_EXCLUDE}")
+  fi
   SBATCH_CMD+=(
     --output "${SLURM_OUTPUT}"
     --error "${SLURM_ERROR}"
@@ -508,6 +513,15 @@ submit_and_monitor_slurm_job() {
   SLURM_JOB_ACTIVE=1
   echo "${JOB_ID}" | tee "${RESULT_DIR}/${ATOMESH_CELL_ID}.slurm-job-id"
   write_slurm_cancel_helper "${JOB_ID}"
+
+  # Detached: leave the job to the scheduler and return, for submit hosts that
+  # must not keep a monitor running; the job's logs land in LOG_ROOT.
+  if [[ "${ATOMESH_SUBMIT_DETACH:-0}" == "1" ]]; then
+    SLURM_JOB_ACTIVE=0
+    trap - EXIT HUP INT TERM
+    echo "=== detached: Slurm job ${JOB_ID} runs on; logs in ${LOG_ROOT} ==="
+    exit 0
+  fi
 
   set_slurm_job_log_paths "${JOB_ID}"
   SLURM_STATUS_DIR="${LOG_ROOT}/slurm_job-${JOB_ID}"
