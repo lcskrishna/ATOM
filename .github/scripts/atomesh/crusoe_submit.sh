@@ -34,10 +34,12 @@ export ATOMESH_SUBMIT_DETACH=1
 #   MORI_IB_PATH_MTU=1024   rail MTU differs between nodes, and MoRI takes each QP's
 #                           path MTU from the local port: a mixed pair drops every packet
 #   MORI_GPU_ARCHS=gfx950   MoRI's JIT fails building for the other archs
+#   MORI_ENABLE_HOST_PROXY  required with the AINIC NICs
 #   HSA_NO_SCRATCH_RECLAIM  the nodes' MEC firmware predates the RCCL reclaim fix
 export ATOMESH_ENV_NCCL_NET="${ATOMESH_ENV_NCCL_NET:-IB}"
 export ATOMESH_ENV_MORI_IB_PATH_MTU="${ATOMESH_ENV_MORI_IB_PATH_MTU:-1024}"
 export ATOMESH_ENV_MORI_GPU_ARCHS="${ATOMESH_ENV_MORI_GPU_ARCHS:-gfx950}"
+export ATOMESH_ENV_MORI_ENABLE_HOST_PROXY="${ATOMESH_ENV_MORI_ENABLE_HOST_PROXY:-1}"
 export ATOMESH_ENV_HSA_NO_SCRATCH_RECLAIM="${ATOMESH_ENV_HSA_NO_SCRATCH_RECLAIM:-1}"
 # Login nodes can run out of local disk; keep temporary files on shared storage.
 export TMPDIR="${ATOMESH_LOG_ROOT%/}/tmp"
