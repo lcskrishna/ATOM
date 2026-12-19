@@ -70,6 +70,12 @@ CELLS = {
         # transfers.
         "env": {"ATOMESH_ENV_MEM_FRACTION": "0.82"},
     },
+    "kimi-k3-mxfp4-2p2d-dpa16-ep16-ll-moriio-gsm8k": {
+        "model": "Kimi-K3-MXFP4", "nodes": 4, "metric": "exact_match,flexible-extract", "threshold": 0.90,
+        # At the case's 0.70 the per-request state cache doesn't fit in the KV
+        # budget; past about 0.78 the pinned memory counted twice runs the GPUs out.
+        "env": {"ATOMESH_ENV_MEM_FRACTION": "0.75"},
+    },
 }
 
 
@@ -108,11 +114,12 @@ def queued_jobs():
 
 
 def wait_for_room(nodes):
+    """Until the cell fits in the budget, or, for one bigger than the budget, until the user holds no nodes."""
     deadline, last = time.time() + BUDGET_TIMEOUT_S, None
     while time.time() < deadline:
         jobs = queued_jobs()
         held = None if jobs is None else sum(jobs.values())
-        if held is not None and held + nodes <= MAX_NODES:
+        if held is not None and (held + nodes <= MAX_NODES or (nodes > MAX_NODES and held == 0)):
             return True
         if held != last:
             say(f"waiting: your Spur jobs hold {'?' if held is None else held} node(s); the cell needs {nodes} of {MAX_NODES}")

@@ -22,21 +22,26 @@ export ATOMESH_SLURM_ACCOUNT ATOMESH_SLURM_PARTITION ATOMESH_SLURM_QOS ATOMESH_L
 export ATOMESH_SLURM_SUBMIT_RUNNER=crusoe-mi355-sbatch
 # The config names these; empty node lists let Spur pick the nodes.
 export ATOMESH_1P1D_NODES="${ATOMESH_1P1D_NODES-}" ATOMESH_2P1D_NODES="${ATOMESH_2P1D_NODES-}"
-export ATOMESH_PD_RANK_MAPPING_POLICY="${ATOMESH_PD_RANK_MAPPING_POLICY:-none}"
+# The rails don't route to each other: prefill DP rank i must send its KV to decode
+# DP rank i, on the same GPU and NIC index, or MoRI IO's writes never complete.
+export ATOMESH_PD_RANK_MAPPING_POLICY="${ATOMESH_PD_RANK_MAPPING_POLICY:-idx2idx}"
 export ATOMESH_ATOM_SOURCE="${ATOMESH_ATOM_SOURCE:-image}"
 if [[ "${ATOMESH_ATOM_SOURCE}" == "mounted" ]]; then
   export ATOMESH_BUILD_MESH=true
 fi
 export ATOMESH_SUBMIT_DETACH=1
-# Crusoe fabric settings for the servers, as vLLM's cluster_crs.sh sets them:
-#   NCCL_NET=IB             newer RCCL otherwise picks IB-CAST on the AINIC rails,
-#                           which fails across nodes
+# Crusoe fabric settings for the servers:
+#   NCCL_NET=Socket, NCCL_IB_DISABLE=1
+#                           the image's RCCL can't register its buffers with the AINIC
+#                           NICs (ibv_reg_mr fails), so its cross-node traffic, small
+#                           next to MoRI's, goes over TCP
 #   MORI_IB_PATH_MTU=1024   rail MTU differs between nodes, and MoRI takes each QP's
 #                           path MTU from the local port: a mixed pair drops every packet
 #   MORI_GPU_ARCHS=gfx950   MoRI's JIT fails building for the other archs
 #   MORI_ENABLE_HOST_PROXY  required with the AINIC NICs
 #   HSA_NO_SCRATCH_RECLAIM  the nodes' MEC firmware predates the RCCL reclaim fix
-export ATOMESH_ENV_NCCL_NET="${ATOMESH_ENV_NCCL_NET:-IB}"
+export ATOMESH_ENV_NCCL_NET="${ATOMESH_ENV_NCCL_NET:-Socket}"
+export ATOMESH_ENV_NCCL_IB_DISABLE="${ATOMESH_ENV_NCCL_IB_DISABLE:-1}"
 export ATOMESH_ENV_MORI_IB_PATH_MTU="${ATOMESH_ENV_MORI_IB_PATH_MTU:-1024}"
 export ATOMESH_ENV_MORI_GPU_ARCHS="${ATOMESH_ENV_MORI_GPU_ARCHS:-gfx950}"
 export ATOMESH_ENV_MORI_ENABLE_HOST_PROXY="${ATOMESH_ENV_MORI_ENABLE_HOST_PROXY:-1}"
